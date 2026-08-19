@@ -1,0 +1,11 @@
+name = "flint-artifacts"
+main = "worker.js"
+compatibility_date = "2026-08-19"
+
+[vars]
+# Comma-separated allowlist; '*' disables the check (dev only).
+ALLOWED_ORIGIN = "https://flint.networklanguagetoolkit.com"
+
+[[r2_buckets]]
+binding = "ARTIFACTS"
+bucket_name = "flint-v3-artifacts"
