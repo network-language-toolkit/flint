@@ -432,7 +432,18 @@ function archiveTargetForPage(doc, stem) {
   };
 }
 
-function renderResult(doc, extraCopies) {
+// Shareable deep link for one result: row addresses the meta tier directly,
+// uid guards against links outliving the index build they were made from.
+function permalinkFor(row, uid, page) {
+  const params = new URLSearchParams({ doc: String(row), uid: String(uid || '') });
+  if (page) params.set('p', String(page));
+  // Local dev only: keep the artifact override so copied links stay usable
+  // against the local artifact server. Production links never carry it.
+  if (ARTIFACT_BASE !== DEFAULT_ARTIFACT_BASE) params.set('artifacts', ARTIFACT_BASE);
+  return `${location.origin}${location.pathname}?${params}`;
+}
+
+function renderResult(doc, extraCopies, row, initialPage) {
   const el = document.createElement('article');
   el.className = 'result';
 
@@ -448,6 +459,14 @@ function renderResult(doc, extraCopies) {
     dup.className = 'badge badge-dup';
     dup.textContent = `+${extraCopies} near-duplicate cop${extraCopies === 1 ? 'y' : 'ies'} collapsed`;
     badge.appendChild(dup);
+  }
+  let permalink = null;
+  if (row !== undefined) {
+    permalink = document.createElement('a');
+    permalink.className = 'permalink';
+    permalink.href = permalinkFor(row, doc.uid);
+    permalink.textContent = 'Link to this result';
+    badge.appendChild(permalink);
   }
   el.appendChild(badge);
 
@@ -472,7 +491,7 @@ function renderResult(doc, extraCopies) {
   // parsed-text expander
   const det = document.createElement('details');
   const sum = document.createElement('summary');
-  sum.textContent = 'See the Parsed Text';
+  sum.textContent = 'See the Parsed Text (matched email only)';
   det.appendChild(sum);
   const pre = document.createElement('pre');
   pre.textContent = doc.content || '';
@@ -502,14 +521,48 @@ function renderResult(doc, extraCopies) {
   const tabsContainer = document.createElement('div');
   tabsContainer.className = 'image-tabs';
 
+  // With multiple pages, the image set covers the email's whole scanned
+  // thread while the parsed text above is the matched email alone — say so.
+  if (imagePaths.length > 1) {
+    const note = document.createElement('p');
+    note.className = 'tabs-note';
+    note.textContent = `Scanned pages for this email's full thread (${imagePaths.length} pages):`;
+    tabsContainer.appendChild(note);
+  }
+
   if (imagePaths.length > 1) {
     const tabButtons = document.createElement('div');
     tabButtons.className = 'tab-buttons';
     const figure = document.createElement('figure');
+    const frame = document.createElement('div');
+    frame.className = 'image-frame';
     const img = document.createElement('img');
     const caption = document.createElement('figcaption');
-    figure.appendChild(img);
+    frame.appendChild(img);
+    figure.appendChild(frame);
     figure.appendChild(caption);
+
+    let current = 0;
+    const selectImage = (i) => {
+      current = i;
+      tabButtons.querySelectorAll('button').forEach((b, j) => {
+        b.setAttribute('aria-pressed', j === i ? 'true' : 'false');
+      });
+      img.src = imagePaths[i];
+      img.alt = altTexts[i];
+      caption.textContent = `${captions[i]} (page ${i + 1} of ${imagePaths.length} in this thread)`;
+      prev.disabled = i === 0;
+      next.disabled = i === imagePaths.length - 1;
+      if (permalink) permalink.href = permalinkFor(row, doc.uid, i || undefined);
+      const archiveAnchor = el.querySelector('.archive-link a');
+      const archiveTarget = archiveTargetForPage(doc, stems[i]);
+      if (archiveAnchor && archiveTarget) {
+        archiveAnchor.href = archiveTarget.href;
+        archiveAnchor.textContent = archiveTarget.label;
+        archiveAnchor.setAttribute('aria-label', `${archiveTarget.label} (opens in new tab)`);
+      }
+    };
+
     imagePaths.forEach((path, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -517,28 +570,39 @@ function renderResult(doc, extraCopies) {
       // aria-pressed is the valid state attribute on a plain button
       // (aria-selected requires role=tab and a full tablist pattern).
       btn.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
-      btn.addEventListener('click', () => {
-        tabButtons.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-        btn.setAttribute('aria-pressed', 'true');
-        img.src = path;
-        img.alt = altTexts[i];
-        caption.textContent = captions[i];
-        const archiveAnchor = el.querySelector('.archive-link a');
-        const archiveTarget = archiveTargetForPage(doc, stems[i]);
-        if (archiveAnchor && archiveTarget) {
-          archiveAnchor.href = archiveTarget.href;
-          archiveAnchor.textContent = archiveTarget.label;
-          archiveAnchor.setAttribute('aria-label', `${archiveTarget.label} (opens in new tab)`);
-        }
-      });
+      btn.addEventListener('click', () => selectImage(i));
       tabButtons.appendChild(btn);
     });
-    img.src = imagePaths[0];
-    img.alt = altTexts[0];
+
+    // Edge navigation: click zones over the left/right of the scan step
+    // through the thread's pages; the pill highlight follows.
+    const makeEdge = (side, delta, text) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `edge-nav edge-${side}`;
+      b.setAttribute('aria-label', text);
+      const chev = document.createElement('span');
+      chev.setAttribute('aria-hidden', 'true');
+      chev.textContent = side === 'prev' ? '‹' : '›';
+      b.appendChild(chev);
+      b.addEventListener('click', () => {
+        const i = current + delta;
+        if (i >= 0 && i < imagePaths.length) selectImage(i);
+      });
+      return b;
+    };
+    const prev = makeEdge('prev', -1, 'Previous page in thread');
+    const next = makeEdge('next', 1, 'Next page in thread');
+    frame.appendChild(prev);
+    frame.appendChild(next);
+
     img.loading = 'lazy';
-    caption.textContent = captions[0];
     tabsContainer.appendChild(tabButtons);
     tabsContainer.appendChild(figure);
+    const startPage = Number.isInteger(initialPage)
+      ? Math.max(0, Math.min(imagePaths.length - 1, initialPage))
+      : 0;
+    selectImage(startPage);
   } else {
     const figure = document.createElement('figure');
     const img = document.createElement('img');
@@ -618,7 +682,7 @@ async function runSearch() {
     if (generation !== searchGeneration) return;
     setStatus(`${ranked.length} result${ranked.length === 1 ? '' : 's'}.`, null);
     const frag = document.createDocumentFragment();
-    docs.forEach((doc, i) => frag.appendChild(renderResult(doc, ranked[i].extraCopies)));
+    docs.forEach((doc, i) => frag.appendChild(renderResult(doc, ranked[i].extraCopies, ranked[i].row)));
     elements.results.appendChild(frag);
   } catch (e) {
     console.error(e);
@@ -648,3 +712,38 @@ indexReady = initIndex().catch((e) => {
   console.error(e);
   setStatus(`Failed to initialize search engine: ${e.message}`, 'error');
 });
+
+// Deep link: ?doc=<row>[&uid=…][&p=N] re-renders one saved result straight
+// from the meta tier — no query, no embed call. uid mismatch means the link
+// came from a different index build; fail with an explanation, not silence.
+async function showDeepLink() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has('doc')) return;
+  const generation = searchGeneration;
+  await indexReady;
+  if (!index || generation !== searchGeneration) return;
+  try {
+    const row = Number(params.get('doc'));
+    if (!Number.isInteger(row) || row < 0 || row >= index.rows) {
+      throw new Error('the link points outside the current search index.');
+    }
+    const doc = await fetchMeta(row);
+    if (generation !== searchGeneration) return;
+    const expectedUid = params.get('uid');
+    if (expectedUid && doc.uid !== expectedUid) {
+      throw new Error('the link was made with an older version of the search index and no longer matches.');
+    }
+    const page = Number(params.get('p'));
+    setStatus('Showing a saved result. Use the search box to explore more.', 'info');
+    elements.results.innerHTML = '';
+    elements.results.appendChild(
+      renderResult(doc, 0, row, Number.isInteger(page) ? page : undefined),
+    );
+  } catch (e) {
+    console.error(e);
+    if (generation === searchGeneration) {
+      setStatus(`Could not open the saved result: ${e.message}`, 'error');
+    }
+  }
+}
+showDeepLink();
