@@ -26,11 +26,79 @@ const VEC_BYTES = DIM * 4;         // 4096 B/email in the float32 rescore tier
 const VEC_SHARD_ROWS = 65536;      // rescore tier is sharded for R2 upload limits
 const CANDIDATES = 100;            // scan pool depth (measured: J@10 = 1.0000)
 
-// Archive.org repos that have a browseable "details" landing page.
+// Archive.org PDFs that have a browseable BookReader page preview.
 const VALID_ARCHIVE = new Set([
   'MSP004', 'MSP005', 'MSP008', 'MSP009', 'MSP011', 'MSP012',
   'Staff_1', 'Staff_10', 'Staff_11', 'Staff_12', 'Staff_13',
   'Staff_14', 'Staff_15', 'Staff_16', 'Staff_17',
+]);
+
+// Archive.org's displayed decimal-MB sizes (floor(bytes / 1,000,000)) for
+// Michigan PDFs that do not have a BookReader page preview.
+const ARCHIVE_PDF_SIZE_MB = new Map([
+  ['deq025', 233],
+  ['deq026', 255],
+  ['deq027', 248],
+  ['deq028', 142],
+  ['deq24', 114],
+  ['DHHS002', 286],
+  ['DHHS1', 31],
+  ['DTMB001', 115],
+  ['DTMB002', 174],
+  ['DTMB003', 214],
+  ['DTMB004', 140],
+  ['DTMB005', 210],
+  ['DTMB006', 203],
+  ['DTMB007', 319],
+  ['DTMB008', 285],
+  ['DTMB009', 401],
+  ['DTMB010', 190],
+  ['DTMB011', 416],
+  ['DTMB012', 199],
+  ['DTMB013', 212],
+  ['DTMB014', 237],
+  ['DTMB015', 275],
+  ['DTMB016', 172],
+  ['DTMB017', 175],
+  ['DTMB018', 228],
+  ['DTMB019', 185],
+  ['DTMB020', 207],
+  ['DTMB021', 231],
+  ['DTMB022', 190],
+  ['DTMB023', 209],
+  ['DTMB024', 210],
+  ['DTMB025', 205],
+  ['DTMB026', 289],
+  ['DTMB027', 437],
+  ['DTMB028', 218],
+  ['DTMB029', 367],
+  ['DTMB030', 454],
+  ['DTMB031', 573],
+  ['DTMB032', 205],
+  ['DTMB033', 212],
+  ['DTMB034', 175],
+  ['GOV004', 208],
+  ['GOV005', 231],
+  ['GOV1', 56],
+  ['MSP001', 281],
+  ['MSP002', 290],
+  ['MSP003', 326],
+  ['MSP006', 296],
+  ['MSP007', 263],
+  ['MSP010', 265],
+  ['snyder-flint-emails-jan2016release', 32],
+  ['Staff_18', 72],
+  ['Staff_2', 384],
+  ['Staff_3', 291],
+  ['Staff_4', 491],
+  ['Staff_5', 500],
+  ['Staff_6', 443],
+  ['Staff_7', 313],
+  ['Staff_8', 433],
+  ['Staff_9', 614],
+  ['TED001', 22],
+  ['TIA001', 69],
+  ['Treasury1', 259],
 ]);
 
 const S3_PREFIX = 'https://rjdgrlmrpwnzwmdwgizseanca.s3.us-east-2.amazonaws.com';
@@ -295,10 +363,57 @@ function pageImageUrl(directory, stem) {
   return `${S3_PREFIX}/${encodeURIComponent(directory)}/${encodeURIComponent(stem)}.png`;
 }
 
-function archiveLinkForRepo(repo) {
-  return VALID_ARCHIVE.has(repo)
-    ? `https://archive.org/details/snyder_flint_emails/${repo}/`
-    : `https://archive.org/download/snyder_flint_emails/${repo}.pdf`;
+function archivePageIndex(stem) {
+  const match = String(stem || '').match(/_(\d+)$/);
+  return match ? Math.max(0, Number(match[1]) - 1) : null;
+}
+
+function sourcePdfPageNumber(stem) {
+  const match = String(stem || '').match(/_(\d+)$/);
+  return match ? Number(match[1]) + 1 : null;
+}
+
+function archivePdfDownloadLabel(repo, pdfPage) {
+  const sizeMb = ARCHIVE_PDF_SIZE_MB.get(repo);
+  const pageText = pdfPage === null
+    ? ''
+    : ` and go to page ${pdfPage.toLocaleString('en-US')}`;
+  if (sizeMb === undefined) {
+    return `Download the full source PDF on Archive.org${pageText}`;
+  }
+  if (sizeMb >= 100) {
+    return `Archive.org has no page-level preview. This file is large (${sizeMb} MB); download the full PDF${pageText}`;
+  }
+  return `Archive.org has no page-level preview; open the full PDF (${sizeMb} MB)${pageText}`;
+}
+
+function archiveTargetForPage(doc, stem) {
+  const pageIndex = archivePageIndex(stem);
+  const pdfPage = sourcePdfPageNumber(stem);
+  if (isEpa(doc.uid) && pageIndex !== null) {
+    return {
+      href: `https://archive.org/details/epa-flint-documents/page/n${pageIndex}/mode/2up`,
+      label: pdfPage === null
+        ? 'View this source page on Archive.org'
+        : `View source PDF page ${pdfPage} on Archive.org`,
+    };
+  }
+
+  const match = String(doc.directory || '').match(/^(.+)_jp2$/);
+  if (!match) return null;
+  const repo = match[1];
+  if (VALID_ARCHIVE.has(repo) && pageIndex !== null) {
+    return {
+      href: `https://archive.org/details/snyder_flint_emails/${repo}/page/n${pageIndex}/mode/2up`,
+      label: pdfPage === null
+        ? 'View this source page on Archive.org'
+        : `View source PDF page ${pdfPage} on Archive.org`,
+    };
+  }
+  return {
+    href: `https://archive.org/download/snyder_flint_emails/${repo}.pdf`,
+    label: archivePdfDownloadLabel(repo, pdfPage),
+  };
 }
 
 function renderResult(doc, extraCopies) {
@@ -354,6 +469,10 @@ function renderResult(doc, extraCopies) {
 
   const imagePaths = stems.map((stem) => pageImageUrl(doc.directory, stem));
   const labels = stems.map((stem) => `${stem}.png`);
+  const captions = stems.map((stem, i) => {
+    const pdfPage = sourcePdfPageNumber(stem);
+    return pdfPage === null ? labels[i] : `${labels[i]} — source PDF page ${pdfPage}`;
+  });
   const tabsContainer = document.createElement('div');
   tabsContainer.className = 'image-tabs';
 
@@ -375,14 +494,20 @@ function renderResult(doc, extraCopies) {
         btn.setAttribute('aria-selected', 'true');
         img.src = path;
         img.alt = labels[i];
-        caption.textContent = labels[i];
+        caption.textContent = captions[i];
+        const archiveAnchor = el.querySelector('.archive-link a');
+        const archiveTarget = archiveTargetForPage(doc, stems[i]);
+        if (archiveAnchor && archiveTarget) {
+          archiveAnchor.href = archiveTarget.href;
+          archiveAnchor.textContent = archiveTarget.label;
+        }
       });
       tabButtons.appendChild(btn);
     });
     img.src = imagePaths[0];
     img.alt = labels[0];
     img.loading = 'lazy';
-    caption.textContent = labels[0];
+    caption.textContent = captions[0];
     tabsContainer.appendChild(tabButtons);
     tabsContainer.appendChild(figure);
   } else {
@@ -392,25 +517,24 @@ function renderResult(doc, extraCopies) {
     img.alt = labels[0];
     img.loading = 'lazy';
     const caption = document.createElement('figcaption');
-    caption.textContent = labels[0];
+    caption.textContent = captions[0];
     figure.appendChild(img);
     figure.appendChild(caption);
     tabsContainer.appendChild(figure);
   }
   el.appendChild(tabsContainer);
 
-  // archive.org link (Michigan collections live under snyder_flint_emails;
-  // the EPA release is its own item, epa-flint-documents)
-  const archiveHref = isEpa(doc.uid)
-    ? 'https://archive.org/details/epa-flint-documents'
-    : (doc.directory.match(/^(.+)_jp2$/) ? archiveLinkForRepo(doc.directory.match(/^(.+)_jp2$/)[1]) : null);
-  if (archiveHref) {
+  // Archive.org exposes page-level BookReader links for EPA and selected
+  // Michigan collections. Other Michigan source PDFs are download-only.
+  const archiveTarget = archiveTargetForPage(doc, stems[0]);
+  if (archiveTarget) {
     const link = document.createElement('p');
+    link.className = 'archive-link';
     const a = document.createElement('a');
-    a.href = archiveHref;
+    a.href = archiveTarget.href;
     a.target = '_blank';
     a.rel = 'noopener';
-    a.textContent = 'Click here to explore more on Archive.org';
+    a.textContent = archiveTarget.label;
     link.appendChild(a);
     el.appendChild(link);
   }
