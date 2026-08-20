@@ -1,5 +1,20 @@
 /* Tiny overrides on top of simple.css. */
 
+/* Visually hidden until keyboard-focused. */
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  background: var(--accent);
+  color: var(--accent-text);
+  padding: 0.5rem 1rem;
+  z-index: 10;
+}
+.skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+}
+
 header h1 {
   font-size: 2.4rem;
   text-align: center;
@@ -30,8 +45,11 @@ header p {
   min-width: 0;
 }
 
+/* Keep the live region in the accessibility tree when empty (display:none
+   here made screen readers drop the next announcement in some pairings). */
 #status:empty {
-  display: none;
+  min-height: 1.75rem;
+  margin-block: 0.5rem;
 }
 #status[data-level="error"] {
   background-color: #ffe5e5;
@@ -86,7 +104,7 @@ header p {
   color: var(--text);
   border: 1px solid var(--border);
 }
-.result .image-tabs .tab-buttons button[aria-selected="true"] {
+.result .image-tabs .tab-buttons button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--accent-text);
   border-color: var(--accent);
@@ -124,6 +142,13 @@ header p {
 .badge-epa {
   border-color: #1d6fb8;
   color: #1d6fb8;
+}
+/* #1d6fb8 on the dark --accent-bg (#2b2b2b) is 2.7:1; lift to ~6.3:1. */
+@media (prefers-color-scheme: dark) {
+  .badge-epa {
+    border-color: #6db3f2;
+    color: #6db3f2;
+  }
 }
 .badge-dup {
   color: var(--text-light);

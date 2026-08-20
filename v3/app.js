@@ -15,8 +15,13 @@ const WORKER_URL = 'https://flint-embed.flint-search.workers.dev/embed';
 // Production artifact host (Cloudflare R2). Overridable for local dev:
 //   ?artifacts=http://localhost:8123
 const DEFAULT_ARTIFACT_BASE = 'https://flint-artifacts.flint-search.workers.dev';
+// The override is a local-dev hook only; honoring it on the public origin
+// would let a crafted link render spoofed "FOIA" content under this domain.
+const artifactsParam = new URLSearchParams(location.search).get('artifacts');
 const ARTIFACT_BASE =
-  new URLSearchParams(location.search).get('artifacts') || DEFAULT_ARTIFACT_BASE;
+  (artifactsParam && ['localhost', '127.0.0.1'].includes(location.hostname))
+    ? artifactsParam
+    : DEFAULT_ARTIFACT_BASE;
 
 const QUERY_PROMPT = 'Represent this sentence for searching relevant passages: ';
 const DIM = 1024;
@@ -328,6 +333,9 @@ async function fetchMeta(row) {
 
 async function search(userQuery) {
   await indexReady;
+  if (!index) {
+    throw new Error('The search index failed to load — reload the page to retry.');
+  }
   const embedding = await fetchEmbedding(userQuery);
   const pool = scanCandidates(embedding);
   const ranked = await rescore(embedding, pool);
@@ -336,14 +344,19 @@ async function search(userQuery) {
 
 // ----- Result rendering -----------------------------------------------------
 
+// Strip only the pg-array wrapper braces at the ends; interior braces are
+// legitimate content. (All rendering uses textContent, so nothing here is
+// needed for safety — this is purely wrapper cleanup.)
 function unwrapBraces(s) {
   if (s == null) return '';
-  return String(s).replaceAll('{', '').replaceAll('}', '');
+  return String(s).replace(/^\{/, '').replace(/\}$/, '');
 }
 
+// Positional cleanup of one pg-array element: boundary quotes and tabs only.
+// Global character stripping corrupted real metadata (john_smith@… became
+// johnsmith@…, "$600K" became "600K"), so strip nothing content-bearing.
 function escapeText(s) {
-  // Strip markdown-syntactic chars that show up in OCR'd text.
-  return String(s).replace(/[\\`*_{}#+$"]/g, '').replaceAll('\t', '');
+  return String(s).replace(/^"/, '').replace(/"$/, '').replaceAll('\t', ' ').trim();
 }
 
 function parsePgTextArray(s) {
@@ -363,9 +376,12 @@ function pageImageUrl(directory, stem) {
   return `${S3_PREFIX}/${encodeURIComponent(directory)}/${encodeURIComponent(stem)}.png`;
 }
 
+// Archive.org BookReader leaf index. Verified empirically against both
+// collections (MSP011_0301 = leaf n301; EPA ..._1134 = leaf n1134): the
+// image stem number IS the 0-based leaf index — no offset.
 function archivePageIndex(stem) {
   const match = String(stem || '').match(/_(\d+)$/);
-  return match ? Math.max(0, Number(match[1]) - 1) : null;
+  return match ? Number(match[1]) : null;
 }
 
 function sourcePdfPageNumber(stem) {
@@ -460,6 +476,10 @@ function renderResult(doc, extraCopies) {
   det.appendChild(sum);
   const pre = document.createElement('pre');
   pre.textContent = doc.content || '';
+  // Long bodies overflow-scroll; make the scroll container keyboard-reachable.
+  pre.tabIndex = 0;
+  pre.setAttribute('role', 'region');
+  pre.setAttribute('aria-label', 'Parsed email text');
   det.appendChild(pre);
   el.appendChild(det);
 
@@ -472,6 +492,12 @@ function renderResult(doc, extraCopies) {
   const captions = stems.map((stem, i) => {
     const pdfPage = sourcePdfPageNumber(stem);
     return pdfPage === null ? labels[i] : `${labels[i]} — source PDF page ${pdfPage}`;
+  });
+  // Alt text describes role and provenance; the filename stays in the visible
+  // caption for citation, and the full text is under "See the Parsed Text".
+  const altTexts = stems.map((stem) => {
+    const pdfPage = sourcePdfPageNumber(stem);
+    return `Scanned page image of this email${pdfPage === null ? '' : ` (source PDF page ${pdfPage})`}; text available under “See the Parsed Text”`;
   });
   const tabsContainer = document.createElement('div');
   tabsContainer.className = 'image-tabs';
@@ -488,24 +514,27 @@ function renderResult(doc, extraCopies) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = labels[i];
-      btn.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
+      // aria-pressed is the valid state attribute on a plain button
+      // (aria-selected requires role=tab and a full tablist pattern).
+      btn.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
       btn.addEventListener('click', () => {
-        tabButtons.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', 'false'));
-        btn.setAttribute('aria-selected', 'true');
+        tabButtons.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+        btn.setAttribute('aria-pressed', 'true');
         img.src = path;
-        img.alt = labels[i];
+        img.alt = altTexts[i];
         caption.textContent = captions[i];
         const archiveAnchor = el.querySelector('.archive-link a');
         const archiveTarget = archiveTargetForPage(doc, stems[i]);
         if (archiveAnchor && archiveTarget) {
           archiveAnchor.href = archiveTarget.href;
           archiveAnchor.textContent = archiveTarget.label;
+          archiveAnchor.setAttribute('aria-label', `${archiveTarget.label} (opens in new tab)`);
         }
       });
       tabButtons.appendChild(btn);
     });
     img.src = imagePaths[0];
-    img.alt = labels[0];
+    img.alt = altTexts[0];
     img.loading = 'lazy';
     caption.textContent = captions[0];
     tabsContainer.appendChild(tabButtons);
@@ -514,7 +543,7 @@ function renderResult(doc, extraCopies) {
     const figure = document.createElement('figure');
     const img = document.createElement('img');
     img.src = imagePaths[0];
-    img.alt = labels[0];
+    img.alt = altTexts[0];
     img.loading = 'lazy';
     const caption = document.createElement('figcaption');
     caption.textContent = captions[0];
@@ -535,6 +564,7 @@ function renderResult(doc, extraCopies) {
     a.target = '_blank';
     a.rel = 'noopener';
     a.textContent = archiveTarget.label;
+    a.setAttribute('aria-label', `${archiveTarget.label} (opens in new tab)`);
     link.appendChild(a);
     el.appendChild(link);
   }
@@ -561,25 +591,38 @@ function setStatus(text, level) {
   }
 }
 
+// Generation token: a newer search invalidates every DOM write of the ones
+// before it, so rapid re-submits can't interleave two result sets.
+let searchGeneration = 0;
+
 async function runSearch() {
   const q = elements.query.value.trim();
+  const generation = ++searchGeneration;
+  // Clearing the container can destroy the focused node; recover focus first.
+  if (elements.results.contains(document.activeElement)) {
+    elements.query.focus();
+  }
   elements.results.innerHTML = '';
   if (!q) return;
-  const n = Math.max(1, Math.min(100, Number(elements.numResults.value) || 10));
+  const parsed = Math.floor(Number(elements.numResults.value));
+  const n = Number.isFinite(parsed) && parsed >= 1 ? Math.min(100, parsed) : 10;
   setStatus(`Searching for “${q}”…`, 'info');
   try {
     const ranked = (await search(q)).slice(0, n);
+    if (generation !== searchGeneration) return;
     if (!ranked.length) {
       setStatus('No results.', 'info');
       return;
     }
-    setStatus(`${ranked.length} result${ranked.length === 1 ? '' : 's'}.`, null);
     const docs = await Promise.all(ranked.map((item) => fetchMeta(item.row)));
+    if (generation !== searchGeneration) return;
+    setStatus(`${ranked.length} result${ranked.length === 1 ? '' : 's'}.`, null);
     const frag = document.createDocumentFragment();
     docs.forEach((doc, i) => frag.appendChild(renderResult(doc, ranked[i].extraCopies)));
     elements.results.appendChild(frag);
   } catch (e) {
     console.error(e);
+    if (generation !== searchGeneration) return;
     if (e instanceof RateLimitError) {
       setStatus(e.message, 'warning');
     } else {

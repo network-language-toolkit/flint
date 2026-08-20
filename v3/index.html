@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip-link" href="#query">Skip to search</a>
   <header>
     <h1>Flint FOIA Response Search Engine</h1>
     <p>Peter Nadel and Kevin Smith, Tufts University</p>
@@ -17,10 +18,11 @@
 
   <main>
     <details>
-      <summary>ℹ️ About this search and the page images</summary>
+      <summary><span aria-hidden="true">ℹ️</span> About this search and the page images</summary>
       <p>This page searches 327,670 emails drawn from State of Michigan collections (Governor's office, MDEQ, MSP, Treasury, DTMB and others) and the EPA Region 5 interim release.</p>
       <p>Each result links to the scanned page images it was extracted from in the original FOIA release. The source PDF page number shown beneath each scan can be used to find it in the original file.</p>
       <p>Search is semantic (meaning-based, not keyword-only) and runs entirely in your browser: a ~25 MB compact index downloads once, and each query re-ranks the full corpus locally in about a tenth of a second. Built with the Flint NLP processing pipeline.</p>
+      <p>Privacy note: the text you type in the search box is converted to a numeric representation by Hugging Face's inference API; nothing else leaves your browser.</p>
     </details>
 
     <form id="search-form" autocomplete="off">

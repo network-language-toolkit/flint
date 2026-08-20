@@ -4,7 +4,9 @@ compatibility_date = "2026-08-19"
 
 [vars]
 # Comma-separated allowlist; '*' disables the check (dev only).
-ALLOWED_ORIGIN = "https://flint.networklanguagetoolkit.com"
+# The github.io origin is the Pages fallback if the custom domain ever lapses
+# (repo is network-language-toolkit/flint, served under the org Pages origin).
+ALLOWED_ORIGIN = "https://flint.networklanguagetoolkit.com,https://network-language-toolkit.github.io"
 
 [[r2_buckets]]
 binding = "ARTIFACTS"

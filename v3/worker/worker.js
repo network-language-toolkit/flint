@@ -28,6 +28,8 @@ function corsHeaders(origin) {
     "Access-Control-Allow-Headers": "Range, Content-Type",
     "Access-Control-Expose-Headers": "Content-Range, Content-Length, Content-Encoding, ETag",
     "Access-Control-Max-Age": "86400",
+    // ACAO varies with the request Origin; keep intermediaries honest.
+    "Vary": "Origin",
   };
 }
 
@@ -79,9 +81,28 @@ export default {
     headers.set("ETag", object.httpEtag);
     headers.set("Cache-Control", "public, max-age=31536000, immutable");
 
+    // A failed onlyIf precondition (e.g. If-None-Match matched) returns an
+    // R2Object without a body; answer 304, not a 200 whose Content-Length
+    // promises bytes that never come (browsers treat that as a truncated
+    // response and can evict the good cache entry).
+    if (request.method !== "HEAD" && !("body" in object)) {
+      const notModifiedHeaders = new Headers(corsHeaders(origin));
+      notModifiedHeaders.set("ETag", object.httpEtag);
+      notModifiedHeaders.set("Cache-Control", "public, max-age=31536000, immutable");
+      return new Response(null, { status: 304, headers: notModifiedHeaders });
+    }
+
     let status = 200;
     if (request.headers.has("Range") && object.range) {
-      const { offset, length } = object.range;
+      // Normalize the three R2Range shapes ({offset,length} / {offset} /
+      // {suffix}) so Content-Range never emits undefined/NaN.
+      let offset = object.range.offset ?? 0;
+      let length = object.range.length;
+      if (object.range.suffix !== undefined) {
+        length = Math.min(object.range.suffix, object.size);
+        offset = object.size - length;
+      }
+      if (length === undefined) length = object.size - offset;
       headers.set("Content-Range", `bytes ${offset}-${offset + length - 1}/${object.size}`);
       headers.set("Content-Length", String(length));
       status = 206;
@@ -89,7 +110,7 @@ export default {
       headers.set("Content-Length", String(object.size));
     }
 
-    if (request.method === "HEAD" || !("body" in object)) {
+    if (request.method === "HEAD") {
       return new Response(null, { status, headers });
     }
     // Pre-compressed objects (contentEncoding set at upload) must bypass the
