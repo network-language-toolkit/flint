@@ -30,6 +30,7 @@ const ROW_BYTES = GROUPS;          // 256 B/email in the uint2 tier
 const VEC_BYTES = DIM * 4;         // 4096 B/email in the float32 rescore tier
 const VEC_SHARD_ROWS = 65536;      // rescore tier is sharded for R2 upload limits
 const CANDIDATES = 100;            // scan pool depth (measured: J@10 = 1.0000)
+const MAX_QUERY_LEN = 1000;        // matches MAX_QUERY_LEN in the embed Worker
 
 // Archive.org PDFs that have a browseable BookReader page preview.
 const VALID_ARCHIVE = new Set([
@@ -347,25 +348,35 @@ async function search(userQuery) {
 // Strip only the pg-array wrapper braces at the ends; interior braces are
 // legitimate content. (All rendering uses textContent, so nothing here is
 // needed for safety — this is purely wrapper cleanup.)
-function unwrapBraces(s) {
-  if (s == null) return '';
-  return String(s).replace(/^\{/, '').replace(/\}$/, '');
-}
-
-// Positional cleanup of one pg-array element: boundary quotes and tabs only.
-// Global character stripping corrupted real metadata (john_smith@… became
-// johnsmith@…, "$600K" became "600K"), so strip nothing content-bearing.
-function escapeText(s) {
-  return String(s).replace(/^"/, '').replace(/"$/, '').replaceAll('\t', ' ').trim();
-}
-
+// Parse a pg-style text array ({"a","b, c","d \"quoted\""}) into elements.
+// Quote-aware: commas inside quoted elements do not split, and backslash
+// escapes (\" \\) decode to the character they escape instead of rendering
+// literally. Global character stripping corrupted real metadata (john_smith@…
+// became johnsmith@…, "$600K" became "600K"), so nothing content-bearing is
+// removed; tabs become spaces for display.
 function parsePgTextArray(s) {
-  if (!s) return [];
+  if (s == null) return [];
   const inner = String(s).trim().replace(/^\{/, '').replace(/\}$/, '');
   if (!inner) return [];
-  return inner.split(',')
-    .map((part) => part.trim().replace(/^"/, '').replace(/"$/, ''))
-    .filter(Boolean);
+  const parts = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (ch === '\\' && i + 1 < inner.length) {
+      cur += inner[i + 1];
+      i++;
+    } else if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if (ch === ',' && !inQuotes) {
+      parts.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  parts.push(cur);
+  return parts.map((p) => p.replaceAll('\t', ' ').trim()).filter(Boolean);
 }
 
 function isEpa(uid) {
@@ -473,9 +484,7 @@ function renderResult(doc, extraCopies, row, initialPage) {
   // metadata block
   for (const key of METADATA_KEYS) {
     const dbKey = key === 'Date' ? 'Sent' : key;
-    const raw = unwrapBraces(doc[dbKey]);
-    if (!raw) continue;
-    const parts = raw.split('","').map(escapeText).filter(Boolean);
+    const parts = parsePgTextArray(doc[dbKey]);
     if (!parts.length) continue;
     const p = document.createElement('p');
     p.className = 'meta';
@@ -668,6 +677,12 @@ async function runSearch() {
   }
   elements.results.innerHTML = '';
   if (!q) return;
+  if (q.length > MAX_QUERY_LEN) {
+    // The input's maxlength normally prevents this; guard the Worker call
+    // anyway so an oversized query never burns a rate-limit token on a 400.
+    setStatus(`Query is too long (${q.length} characters; the limit is ${MAX_QUERY_LEN}).`, 'warning');
+    return;
+  }
   const parsed = Math.floor(Number(elements.numResults.value));
   const n = Number.isFinite(parsed) && parsed >= 1 ? Math.min(100, parsed) : 10;
   setStatus(`Searching for “${q}”…`, 'info');
