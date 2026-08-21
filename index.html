@@ -59,11 +59,11 @@
 
     <section id="index-gate" class="index-gate" hidden aria-labelledby="index-gate-title">
       <h2 id="index-gate-title">Start the full search</h2>
-      <p>The search index covers all 327,670 emails and downloads about 25 MB to this browser. On a slower mobile connection, allow about a minute.</p>
+      <p>The search index covers all 327,670 emails and downloads about 25 MB to this browser. On a slower mobile connection, allow about a minute. Once loaded, the browser will reuse its saved copy on future visits when storage is available.</p>
       <button type="button" id="start-search">Start full search (~25 MB)</button>
     </section>
 
-    <form id="search-form" autocomplete="off">
+    <form id="search-form" autocomplete="off" hidden>
       <label for="query">Search the emails</label>
       <div class="search-bar">
         <input type="search" id="query" name="query" maxlength="1000" aria-describedby="status">

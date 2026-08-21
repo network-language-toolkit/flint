@@ -32,6 +32,17 @@ const VEC_SHARD_ROWS = 65536;      // rescore tier is sharded for R2 upload limi
 const CANDIDATES = 100;            // scan pool depth (measured: J@10 = 1.0000)
 const MAX_QUERY_LEN = 1000;        // matches MAX_QUERY_LEN in the embed Worker
 
+// Cache the four bootstrap artifacts explicitly so the mobile download gate can
+// distinguish a first visit from a reload. Bump this name whenever the packed
+// index build changes; Cache Storage is separate from the browser's HTTP cache.
+const INDEX_CACHE_NAME = 'flint-search-index-v3.4-327670-v1';
+const INDEX_BOOTSTRAP_FILES = [
+  'uint2_codes.bin',
+  'uint2_centers.f32',
+  'dup_group.u32',
+  'meta_offsets.u64',
+];
+
 // Archive.org PDFs that have a browseable BookReader page preview.
 const VALID_ARCHIVE = new Set([
   'MSP004', 'MSP005', 'MSP008', 'MSP009', 'MSP011', 'MSP012',
@@ -120,13 +131,56 @@ function artifactUrl(name) {
 }
 
 async function fetchBuffer(name) {
-  const res = await fetch(artifactUrl(name));
+  const url = artifactUrl(name);
+  let cache = null;
+
+  if ('caches' in window && INDEX_BOOTSTRAP_FILES.includes(name)) {
+    try {
+      cache = await caches.open(INDEX_CACHE_NAME);
+      const cached = await cache.match(url);
+      if (cached) return cached.arrayBuffer();
+    } catch (e) {
+      console.warn(`Could not read ${name} from the browser cache.`, e);
+    }
+  }
+
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch ${name}: HTTP ${res.status}`);
-  return res.arrayBuffer();
+
+  let cacheWrite = Promise.resolve();
+  if (cache) {
+    cacheWrite = cache.put(url, res.clone()).catch((e) => {
+      // Storage may be unavailable or full (notably in private browsing). The
+      // current search can still proceed; only the next reload may ask again.
+      console.warn(`Could not save ${name} in the browser cache.`, e);
+    });
+  }
+  const buffer = await res.arrayBuffer();
+  await cacheWrite;
+  return buffer;
 }
 
-async function initIndex() {
-  setStatus('Downloading search index (~25 MB, one-time)…', 'info');
+async function cachedIndexAvailable() {
+  if (!('caches' in window)) return false;
+  try {
+    const cache = await caches.open(INDEX_CACHE_NAME);
+    const matches = await Promise.all(
+      INDEX_BOOTSTRAP_FILES.map((name) => cache.match(artifactUrl(name))),
+    );
+    return matches.every(Boolean);
+  } catch (e) {
+    console.warn('Could not inspect the saved search index.', e);
+    return false;
+  }
+}
+
+async function initIndex(fromCache = false) {
+  setStatus(
+    fromCache
+      ? 'Loading the saved search index…'
+      : 'Downloading search index (~25 MB, one-time)…',
+    'info',
+  );
   const manifestRes = await fetch(artifactUrl('manifest.json'));
   if (!manifestRes.ok) throw new Error(`Failed to fetch manifest: HTTP ${manifestRes.status}`);
   const manifest = await manifestRes.json();
@@ -736,19 +790,21 @@ suggestionButtons.forEach((btn) => {
 // the automatic bootstrap; mobile, Save-Data, and slow-connection visitors
 // explicitly opt into the ~25 MB full-corpus download.
 setSearchEnabled(false);
-function startIndex() {
+function startIndex(fromCache = false) {
   if (indexReady) return indexReady;
   elements.startSearch.disabled = true;
-  indexReady = initIndex()
+  indexReady = initIndex(fromCache)
     .then(() => {
       setSearchEnabled(true);
       elements.indexGate.hidden = true;
+      elements.form.hidden = false;
     })
     .catch((e) => {
       console.error(e);
       indexReady = null;
       elements.startSearch.disabled = false;
       elements.indexGate.hidden = false;
+      elements.form.hidden = true;
       setStatus(`Failed to initialize search engine: ${e.message}`, 'error');
       throw e;
     });
@@ -772,12 +828,24 @@ const shouldAskBeforeDownload = !hasSavedResult && (
   || effectiveType === '3g'
 );
 
-if (shouldAskBeforeDownload) {
+async function initializeSearch() {
+  if (!shouldAskBeforeDownload) {
+    elements.form.hidden = false;
+    await startIndex();
+    return;
+  }
+
+  if (await cachedIndexAvailable()) {
+    await startIndex(true);
+    return;
+  }
+
   elements.indexGate.hidden = false;
+  elements.form.hidden = true;
   setStatus('The full search is ready to download when you choose.', 'info');
-} else {
-  startIndex().catch(() => { /* initIndex already reported the error */ });
 }
+
+initializeSearch().catch(() => { /* initIndex already reported the error */ });
 
 // Deep link: ?doc=<row>[&uid=…][&p=N] re-renders one saved result straight
 // from the meta tier — no query, no embed call. uid mismatch means the link
