@@ -651,6 +651,8 @@ const elements = {
   form: document.getElementById('search-form'),
   query: document.getElementById('query'),
   submit: document.querySelector('#search-form button[type="submit"]'),
+  indexGate: document.getElementById('index-gate'),
+  startSearch: document.getElementById('start-search'),
   numResults: document.getElementById('num-results'),
   status: document.getElementById('status'),
   results: document.getElementById('results'),
@@ -729,16 +731,53 @@ suggestionButtons.forEach((btn) => {
   });
 });
 
-// Kick off the artifact bootstrap once, asynchronously. Keep query actions
-// disabled until the one-time index download completes so a slow first visit
-// cannot look like a search has hung.
+// Keep query actions disabled until the one-time index download completes so
+// a slow first visit cannot look like a search has hung. Desktop visitors keep
+// the automatic bootstrap; mobile, Save-Data, and slow-connection visitors
+// explicitly opt into the ~25 MB full-corpus download.
 setSearchEnabled(false);
-indexReady = initIndex()
-  .then(() => setSearchEnabled(true))
-  .catch((e) => {
-    console.error(e);
-    setStatus(`Failed to initialize search engine: ${e.message}`, 'error');
-  });
+function startIndex() {
+  if (indexReady) return indexReady;
+  elements.startSearch.disabled = true;
+  indexReady = initIndex()
+    .then(() => {
+      setSearchEnabled(true);
+      elements.indexGate.hidden = true;
+    })
+    .catch((e) => {
+      console.error(e);
+      indexReady = null;
+      elements.startSearch.disabled = false;
+      elements.indexGate.hidden = false;
+      setStatus(`Failed to initialize search engine: ${e.message}`, 'error');
+      throw e;
+    });
+  return indexReady;
+}
+
+elements.startSearch.addEventListener('click', () => {
+  startIndex()
+    .then(() => elements.query.focus())
+    .catch(() => { /* initIndex already reported the error */ });
+});
+
+const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+const effectiveType = String(connection?.effectiveType || '');
+const hasSavedResult = new URLSearchParams(location.search).has('doc');
+const shouldAskBeforeDownload = !hasSavedResult && (
+  window.matchMedia('(max-width: 720px)').matches
+  || connection?.saveData === true
+  || effectiveType === 'slow-2g'
+  || effectiveType === '2g'
+  || effectiveType === '3g'
+);
+
+if (shouldAskBeforeDownload) {
+  elements.indexGate.hidden = false;
+  setStatus('The full search is ready to download when you choose.', 'info');
+} else {
+  startIndex().catch(() => { /* initIndex already reported the error */ });
+}
 
 // Deep link: ?doc=<row>[&uid=…][&p=N] re-renders one saved result straight
 // from the meta tier — no query, no embed call. uid mismatch means the link
@@ -747,9 +786,9 @@ async function showDeepLink() {
   const params = new URLSearchParams(location.search);
   if (!params.has('doc')) return;
   const generation = searchGeneration;
-  await indexReady;
-  if (!index || generation !== searchGeneration) return;
   try {
+    await startIndex();
+    if (!index || generation !== searchGeneration) return;
     const row = Number(params.get('doc'));
     if (!Number.isInteger(row) || row < 0 || row >= index.rows) {
       throw new Error('the link points outside the current search index.');

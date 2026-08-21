@@ -244,6 +244,28 @@ label[for="num-results"] {
 }
 input[type="number"]#num-results { width: 6rem; }
 
+.index-gate {
+  background: var(--accent-bg);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 1rem 1.1rem;
+  margin-block: 1.25rem;
+}
+.index-gate h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.25rem;
+}
+.index-gate p { margin: 0.25rem 0 0.8rem; }
+.index-gate button {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border: 1px solid var(--accent);
+  font-weight: 600;
+  padding: 0.55rem 1rem;
+}
+.index-gate button:hover { filter: brightness(1.12); }
+.index-gate button:disabled { cursor: wait; opacity: 0.75; }
+
 /* ----- Status line --------------------------------------------------------- */
 #status { margin-block: 1rem; }
 #status:empty {
