@@ -650,10 +650,17 @@ function renderResult(doc, extraCopies, row, initialPage) {
 const elements = {
   form: document.getElementById('search-form'),
   query: document.getElementById('query'),
+  submit: document.querySelector('#search-form button[type="submit"]'),
   numResults: document.getElementById('num-results'),
   status: document.getElementById('status'),
   results: document.getElementById('results'),
 };
+const suggestionButtons = [...document.querySelectorAll('.suggestions button')];
+
+function setSearchEnabled(enabled) {
+  elements.submit.disabled = !enabled;
+  suggestionButtons.forEach((button) => { button.disabled = !enabled; });
+}
 
 function setStatus(text, level) {
   elements.status.textContent = text || '';
@@ -715,18 +722,23 @@ elements.form.addEventListener('submit', (e) => {
   runSearch();
 });
 
-document.querySelectorAll('.suggestions button').forEach((btn) => {
+suggestionButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     elements.query.value = btn.dataset.q;
     runSearch();
   });
 });
 
-// Kick off the artifact bootstrap once, asynchronously. runSearch() awaits it.
-indexReady = initIndex().catch((e) => {
-  console.error(e);
-  setStatus(`Failed to initialize search engine: ${e.message}`, 'error');
-});
+// Kick off the artifact bootstrap once, asynchronously. Keep query actions
+// disabled until the one-time index download completes so a slow first visit
+// cannot look like a search has hung.
+setSearchEnabled(false);
+indexReady = initIndex()
+  .then(() => setSearchEnabled(true))
+  .catch((e) => {
+    console.error(e);
+    setStatus(`Failed to initialize search engine: ${e.message}`, 'error');
+  });
 
 // Deep link: ?doc=<row>[&uid=…][&p=N] re-renders one saved result straight
 // from the meta tier — no query, no embed call. uid mismatch means the link

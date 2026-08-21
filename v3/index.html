@@ -5,6 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Flint FOIA Response Search Engine</title>
   <meta name="description" content="Semantic search over 327,670 emails from major State of Michigan and EPA Flint Water Crisis FOIA releases. Free and open to all.">
+  <link rel="canonical" href="https://flint.networklanguagetoolkit.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Flint FOIA Response Search Engine">
+  <meta property="og:description" content="Search 327,670 State of Michigan and EPA Flint Water Crisis emails by meaning. Free and open to all.">
+  <meta property="og:url" content="https://flint.networklanguagetoolkit.com/">
+  <meta property="og:image" content="https://flint.networklanguagetoolkit.com/flint-social-preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Flint FOIA Response Search Engine: free meaning-based search across 327,670 State of Michigan and EPA emails">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Flint FOIA Response Search Engine">
+  <meta name="twitter:description" content="Search 327,670 State of Michigan and EPA Flint Water Crisis emails by meaning. Free and open to all.">
+  <meta name="twitter:image" content="https://flint.networklanguagetoolkit.com/flint-social-preview.png">
+  <link rel="preconnect" href="https://flint-artifacts.flint-search.workers.dev" crossorigin>
+  <link rel="preconnect" href="https://flint-embed.flint-search.workers.dev" crossorigin>
   <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><g fill="none" stroke="%232456A6" stroke-width="2.5"><circle cx="7" cy="24" r="4" fill="%232456A6"/><circle cx="25" cy="20" r="4" fill="%232456A6"/><circle cx="14" cy="7" r="4" fill="%232456A6"/><path d="M10 21.5 12.5 10.5M17.5 9l5.5 8M11 23.4l10-2.6"/></g></svg>'>
   <script>
     // Runs before first paint: apply a stored explicit theme choice so the
@@ -37,15 +52,15 @@
       <summary><span aria-hidden="true">ℹ️</span> About this search and the page images</summary>
       <p>This page searches 327,670 emails drawn from State of Michigan collections (Governor's office, MDEQ, MSP, Treasury, DTMB and others) and the EPA Region 5 interim release.</p>
       <p>Each result links to the scanned page images it was extracted from in the original FOIA release. The source PDF page number shown beneath each scan can be used to find it in the original file.</p>
-      <p>Search is semantic (meaning-based, not keyword-only) and runs entirely in your browser: a ~25 MB compact index downloads once, and each query re-ranks the full corpus locally in about a tenth of a second. Built with the Flint NLP processing pipeline.</p>
+      <p>Search is semantic (meaning-based, not keyword-only) and runs primarily in your browser. A ~25 MB compact index downloads on your first visit; this takes a few seconds on a fast connection but can take about a minute on slower mobile connections. Once loaded, the local corpus scan takes about a tenth of a second, followed by several seconds for query embedding and result retrieval. Built with the Flint NLP processing pipeline.</p>
       <p>Privacy note: the text you type in the search box is converted to a numeric representation by Hugging Face's inference API; nothing else leaves your browser.</p>
     </details>
 
     <form id="search-form" autocomplete="off">
       <label for="query">Search the emails</label>
       <div class="search-bar">
-        <input type="search" id="query" name="query" maxlength="1000" autofocus>
-        <button type="submit">Search</button>
+        <input type="search" id="query" name="query" maxlength="1000" aria-describedby="status" autofocus>
+        <button type="submit" disabled>Search</button>
       </div>
 
       <details>
@@ -64,7 +79,7 @@
       <input type="number" id="num-results" value="10" min="1" max="100" step="1">
     </form>
 
-    <p id="status" role="status" aria-live="polite" data-level="info">Initializing… (if this stays for more than a few seconds, open DevTools → Console)</p>
+    <p id="status" role="status" aria-live="polite" data-level="info">Preparing the search index (~25 MB on your first visit)…</p>
 
     <section id="results"></section>
   </main>
