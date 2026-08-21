@@ -35,7 +35,8 @@ const MAX_QUERY_LEN = 1000;        // matches MAX_QUERY_LEN in the embed Worker
 // Cache the four bootstrap artifacts explicitly so the mobile download gate can
 // distinguish a first visit from a reload. Bump this name whenever the packed
 // index build changes; Cache Storage is separate from the browser's HTTP cache.
-const INDEX_CACHE_NAME = 'flint-search-index-v3.4-327670-v1';
+const INDEX_CACHE_PREFIX = 'flint-search-index-';
+const INDEX_CACHE_NAME = `${INDEX_CACHE_PREFIX}v3.4-327670-v2`;
 const INDEX_BOOTSTRAP_FILES = [
   'uint2_codes.bin',
   'uint2_centers.f32',
@@ -171,6 +172,20 @@ async function cachedIndexAvailable() {
   } catch (e) {
     console.warn('Could not inspect the saved search index.', e);
     return false;
+  }
+}
+
+async function removeOutdatedIndexCaches() {
+  if (!('caches' in window)) return;
+  try {
+    const names = await caches.keys();
+    await Promise.all(
+      names
+        .filter((name) => name.startsWith(INDEX_CACHE_PREFIX) && name !== INDEX_CACHE_NAME)
+        .map((name) => caches.delete(name)),
+    );
+  } catch (e) {
+    console.warn('Could not remove an outdated saved search index.', e);
   }
 }
 
@@ -790,19 +805,34 @@ suggestionButtons.forEach((btn) => {
 // the automatic bootstrap; mobile, Save-Data, and slow-connection visitors
 // explicitly opt into the ~25 MB full-corpus download.
 setSearchEnabled(false);
+
+const START_SEARCH_LABEL = 'Start full search (~25 MB)';
+
+function setStartButtonLoading(loading) {
+  elements.startSearch.disabled = loading;
+  elements.startSearch.textContent = loading ? 'Downloading index…' : START_SEARCH_LABEL;
+  elements.startSearch.classList.toggle('is-loading', loading);
+  if (loading) {
+    elements.startSearch.setAttribute('aria-busy', 'true');
+  } else {
+    elements.startSearch.removeAttribute('aria-busy');
+  }
+}
+
 function startIndex(fromCache = false) {
   if (indexReady) return indexReady;
-  elements.startSearch.disabled = true;
+  setStartButtonLoading(true);
   indexReady = initIndex(fromCache)
     .then(() => {
       setSearchEnabled(true);
+      setStartButtonLoading(false);
       elements.indexGate.hidden = true;
       elements.form.hidden = false;
     })
     .catch((e) => {
       console.error(e);
       indexReady = null;
-      elements.startSearch.disabled = false;
+      setStartButtonLoading(false);
       elements.indexGate.hidden = false;
       elements.form.hidden = true;
       setStatus(`Failed to initialize search engine: ${e.message}`, 'error');
@@ -829,6 +859,8 @@ const shouldAskBeforeDownload = !hasSavedResult && (
 );
 
 async function initializeSearch() {
+  await removeOutdatedIndexCaches();
+
   if (!shouldAskBeforeDownload) {
     elements.form.hidden = false;
     await startIndex();
