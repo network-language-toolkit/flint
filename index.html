@@ -49,14 +49,13 @@
 
   <main>
     <details class="about-box">
-      <summary><span aria-hidden="true">ℹ️</span> How this search works, scans &amp; privacy</summary>
+      <summary><span aria-hidden="true">ℹ️</span> About this search and the page images</summary>
       <div class="about-blocks">
-        <p><strong>What’s searched:</strong> 120,615 parsed emails (118,125 State of Michigan + 2,490 EPA Region 5) extracted from over 310,000 scanned FOIA pages across the Governor’s Office, MDEQ, MSP, Treasury, DTMB, DHHS, and the EPA interim release. Non-email spreadsheets, standalone reports, and handwritten pages are not full-text searchable here.</p>
-        <p><strong>Search by meaning, not keywords:</strong> Describe a topic, event, or concern in plain English. Results are ranked by conceptual similarity rather than exact string matching, so quotes, Boolean operators, and exact names or Bates numbers can behave unevenly—and missing hits do not prove an email is absent from the releases.</p>
-        <p><strong>Scans, OCR &amp; duplicates:</strong> Machine-read text comes from automated OCR of scanned FOIA printouts, so misspellings, garbled headers, and blacked-out redactions are expected. Always verify against the scan before quoting. For multi-page threads, the scans start at page 1 of the full thread while the parsed text shows only the matched email. Near-duplicate copies are collapsed for EPA records; State of Michigan copies may appear more than once.</p>
-        <p><strong>How it runs &amp; privacy:</strong> Your browser downloads a one-time ~24 MB index (~23.6 MB compressed over the wire; ~31 MB decoded in memory, saved for future visits; mobile and slower connections opt in first). Each search sends your query through our Cloudflare Worker (IP rate-limited, no query logging) to Hugging Face’s Inference API to create an embedding, then scans all 120,615 emails locally in ~0.01–0.1 s, and fetches exact scores, metadata, and scanned PNGs from Cloudflare R2 and AWS S3. Aggregate, cookie-free pageviews are measured with Cloudflare Web Analytics.</p>
+        <p>This page searches 120,615 emails drawn from State of Michigan collections (Governor’s office, MDEQ, MSP, Treasury, DTMB and others) and the EPA Region 5 interim release.</p>
+        <p>Each result links to the scanned page images it was extracted from in the original FOIA release. The source PDF page number shown beneath each scan can be used to find it in the original file.</p>
+        <p>Search is semantic (meaning-based, not keyword-only) and runs primarily in your browser. The full-corpus compact index is ~24 MB; mobile and slower-connection visitors can choose when to download it. This takes a few seconds on a fast connection but can take about a minute on slower mobile connections. Once loaded, the local corpus scan takes under a tenth of a second, followed by a couple of seconds for query embedding and result retrieval. Built with the Flint NLP processing pipeline.</p>
+        <p>Privacy note: the text you type in the search box is sent through our rate-limited worker to Hugging Face’s inference API to convert it into a numeric representation, and the browser fetches index, record, and scan files from hosted storage.</p>
       </div>
-      <p class="about-guide-link"><a href="v3/how-it-works.html">Read the full guide: query examples, methods, privacy &amp; how to cite →</a></p>
     </details>
 
     <section id="record-banner" class="record-banner" hidden aria-labelledby="record-banner-title">
@@ -84,10 +83,9 @@
     <form id="search-form" autocomplete="off" hidden>
       <label for="query">Search the emails by meaning</label>
       <div class="search-bar">
-        <input type="search" id="query" name="query" maxlength="1000" placeholder="Describe a topic or question — e.g., corrosion control treatment not being used" aria-describedby="search-hint status">
+        <input type="search" id="query" name="query" maxlength="1000" placeholder="Describe a topic or question" aria-describedby="status">
         <button type="submit" disabled>Search</button>
       </div>
-      <p id="search-hint" class="search-hint">Matches by meaning, not exact words — quotes, Boolean operators, and Bates numbers aren’t supported. <a href="v3/how-it-works.html">How this search works →</a></p>
 
       <fieldset class="scope-filter" id="scope-filter">
         <legend class="sr-only">Collection scope</legend>
@@ -153,7 +151,6 @@
   <footer class="site-footer">
     <p>Built at Tufts University as part of the <a href="https://networklanguagetoolkit.com/">Network Language Toolkit</a>.</p>
     <ul class="footer-links">
-      <li><a href="v3/how-it-works.html">How this search works</a></li>
       <li><a href="https://archive.org/details/snyder_flint_emails" target="_blank" rel="noopener">State of Michigan archive (Archive.org)</a></li>
       <li><a href="https://archive.org/details/epa-flint-documents" target="_blank" rel="noopener">EPA Region 5 archive (Archive.org)</a></li>
     </ul>
