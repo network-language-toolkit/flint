@@ -4,22 +4,23 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Flint FOIA Response Search Engine</title>
-  <meta name="description" content="Semantic search over 327,670 emails from major State of Michigan and EPA Flint Water Crisis FOIA releases. Free and open to all.">
+  <meta name="description" content="Semantic search over 120,615 emails from State of Michigan and EPA Region 5 Flint Water Crisis FOIA releases. Free and open to all.">
   <link rel="canonical" href="https://flint.networklanguagetoolkit.com/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Flint FOIA Response Search Engine">
-  <meta property="og:description" content="Search 327,670 State of Michigan and EPA Flint Water Crisis emails by meaning. Free and open to all.">
+  <meta property="og:description" content="Search 120,615 State of Michigan and EPA Region 5 Flint Water Crisis emails by meaning. Free and open to all.">
   <meta property="og:url" content="https://flint.networklanguagetoolkit.com/">
-  <meta property="og:image" content="https://flint.networklanguagetoolkit.com/flint-social-preview.png">
+  <meta property="og:image" content="https://flint.networklanguagetoolkit.com/flint-social-preview-v35.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Flint FOIA Response Search Engine: free meaning-based search across 327,670 State of Michigan and EPA emails">
+  <meta property="og:image:alt" content="Flint FOIA Response Search Engine: free meaning-based search across 120,615 State of Michigan and EPA Region 5 emails">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Flint FOIA Response Search Engine">
-  <meta name="twitter:description" content="Search 327,670 State of Michigan and EPA Flint Water Crisis emails by meaning. Free and open to all.">
-  <meta name="twitter:image" content="https://flint.networklanguagetoolkit.com/flint-social-preview.png">
+  <meta name="twitter:description" content="Search 120,615 State of Michigan and EPA Region 5 Flint Water Crisis emails by meaning. Free and open to all.">
+  <meta name="twitter:image" content="https://flint.networklanguagetoolkit.com/flint-social-preview-v35.png">
   <link rel="preconnect" href="https://flint-artifacts.flint-search.workers.dev" crossorigin>
   <link rel="preconnect" href="https://flint-embed.flint-search.workers.dev" crossorigin>
+  <link rel="dns-prefetch" href="https://rjdgrlmrpwnzwmdwgizseanca.s3.us-east-2.amazonaws.com">
   <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><g fill="none" stroke="%232456A6" stroke-width="2.5"><circle cx="7" cy="24" r="4" fill="%232456A6"/><circle cx="25" cy="20" r="4" fill="%232456A6"/><circle cx="14" cy="7" r="4" fill="%232456A6"/><path d="M10 21.5 12.5 10.5M17.5 9l5.5 8M11 23.4l10-2.6"/></g></svg>'>
   <script>
     // Runs before first paint: apply a stored explicit theme choice so the
@@ -31,7 +32,7 @@
       } catch (e) { /* private browsing */ }
     })();
   </script>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3.5">
 </head>
 <body>
   <a class="skip-link" href="#query">Skip to search</a>
@@ -42,55 +43,124 @@
       <svg class="icon-dark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
     </button>
     <h1>Flint FOIA Response Search Engine</h1>
-    <p>Peter Nadel and Kevin Smith, Tufts University</p>
-    <p>Search 327,670 emails from major State of Michigan and EPA Flint Water Crisis FOIA releases</p>
-    <p>Completely free and open to all</p>
+    <p>Peter Nadel and Kevin Smith, Tufts University · Part of the <a href="https://networklanguagetoolkit.com/">Network Language Toolkit</a></p>
+    <p>Search 120,615 emails from State of Michigan and EPA Region 5 Flint Water Crisis FOIA releases by meaning. Free and open to all.</p>
   </header>
 
   <main>
-    <details>
-      <summary><span aria-hidden="true">ℹ️</span> About this search and the page images</summary>
-      <p>This page searches 327,670 emails drawn from State of Michigan collections (Governor's office, MDEQ, MSP, Treasury, DTMB and others) and the EPA Region 5 interim release.</p>
-      <p>Each result links to the scanned page images it was extracted from in the original FOIA release. The source PDF page number shown beneath each scan can be used to find it in the original file.</p>
-      <p>Search is semantic (meaning-based, not keyword-only) and runs primarily in your browser. The full-corpus compact index is ~25 MB; mobile and slower-connection visitors can choose when to download it. This takes a few seconds on a fast connection but can take about a minute on slower mobile connections. Once loaded, the local corpus scan takes about a tenth of a second, followed by several seconds for query embedding and result retrieval. Built with the Flint NLP processing pipeline.</p>
-      <p>Privacy note: the text you type in the search box is converted to a numeric representation by Hugging Face's inference API; nothing else leaves your browser.</p>
+    <details class="about-box">
+      <summary><span aria-hidden="true">ℹ️</span> How this search works, scans &amp; privacy</summary>
+      <div class="about-blocks">
+        <p><strong>What’s searched:</strong> 120,615 parsed emails (118,125 State of Michigan + 2,490 EPA Region 5) extracted from over 310,000 scanned FOIA pages across the Governor’s Office, MDEQ, MSP, Treasury, DTMB, DHHS, and the EPA interim release. Non-email spreadsheets, standalone reports, and handwritten pages are not full-text searchable here.</p>
+        <p><strong>Search by meaning, not keywords:</strong> Describe a topic, event, or concern in plain English. Results are ranked by conceptual similarity rather than exact string matching, so quotes, Boolean operators, and exact names or Bates numbers can behave unevenly—and missing hits do not prove an email is absent from the releases.</p>
+        <p><strong>Scans, OCR &amp; duplicates:</strong> Machine-read text comes from automated OCR of scanned FOIA printouts, so misspellings, garbled headers, and blacked-out redactions are expected. Always verify against the scan before quoting. For multi-page threads, the scans start at page 1 of the full thread while the parsed text shows only the matched email. Near-duplicate copies are collapsed for EPA records; State of Michigan copies may appear more than once.</p>
+        <p><strong>How it runs &amp; privacy:</strong> Your browser downloads a one-time ~24 MB index (~23.6 MB compressed over the wire; ~31 MB decoded in memory, saved for future visits; mobile and slower connections opt in first). Each search sends your query through our Cloudflare Worker (IP rate-limited, no query logging) to Hugging Face’s Inference API to create an embedding, then scans all 120,615 emails locally in ~0.01–0.1 s, and fetches exact scores, metadata, and scanned PNGs from Cloudflare R2 and AWS S3. Aggregate, cookie-free pageviews are measured with Cloudflare Web Analytics.</p>
+      </div>
+      <p class="about-guide-link"><a href="how-it-works.html">Read the full guide: query examples, methods, privacy &amp; how to cite →</a></p>
     </details>
+
+    <section id="record-banner" class="record-banner" hidden aria-labelledby="record-banner-title">
+      <h2 id="record-banner-title">Viewing a shared FOIA email record</h2>
+      <p id="record-banner-copy">This record loaded directly without downloading the full search index. Want to search all 120,615 emails?</p>
+      <div class="banner-actions">
+        <button type="button" id="open-full-search" class="btn-primary">Search all 120,615 emails</button>
+      </div>
+    </section>
 
     <section id="index-gate" class="index-gate" hidden aria-labelledby="index-gate-title">
       <h2 id="index-gate-title">Start the full search</h2>
-      <p>The search index covers all 327,670 emails and downloads about 25 MB to this browser. On a slower mobile connection, allow about a minute. Once loaded, the browser will reuse its saved copy on future visits when storage is available.</p>
-      <button type="button" id="start-search">Start full search (~25 MB)</button>
+      <p id="index-gate-copy">The search index covers all 120,615 emails (118,125 State of Michigan and 2,490 EPA Region 5) and downloads about 24 MB to this browser. Once loaded, your browser reuses its saved copy on future visits when storage is available.</p>
+      <button type="button" id="start-search">Load search index (~24 MB)</button>
+    </section>
+
+    <section id="shared-search-banner" class="shared-banner" hidden aria-labelledby="shared-banner-title">
+      <h2 id="shared-banner-title">Shared search ready</h2>
+      <p id="shared-banner-copy"></p>
+      <div class="banner-actions">
+        <button type="button" id="run-shared-search" class="btn-primary">Run shared search</button>
+      </div>
     </section>
 
     <form id="search-form" autocomplete="off" hidden>
-      <label for="query">Search the emails</label>
+      <label for="query">Search the emails by meaning</label>
       <div class="search-bar">
-        <input type="search" id="query" name="query" maxlength="1000" aria-describedby="status">
+        <input type="search" id="query" name="query" maxlength="1000" placeholder="Describe a topic or question — e.g., corrosion control treatment not being used" aria-describedby="search-hint status">
         <button type="submit" disabled>Search</button>
       </div>
+      <p id="search-hint" class="search-hint">Matches by meaning, not exact words — quotes, Boolean operators, and Bates numbers aren’t supported. <a href="how-it-works.html">How this search works →</a></p>
 
-      <details>
-        <summary>Some suggested queries</summary>
+      <fieldset class="scope-filter" id="scope-filter">
+        <legend class="sr-only">Collection scope</legend>
+        <span class="scope-label" aria-hidden="true">Collection:</span>
+        <span class="scope-option">
+          <input type="radio" name="scope" id="scope-all" value="all" checked>
+          <label for="scope-all">All (120,615)</label>
+        </span>
+        <span class="scope-option">
+          <input type="radio" name="scope" id="scope-mi" value="mi">
+          <label for="scope-mi">State of Michigan (118,125)</label>
+        </span>
+        <span class="scope-option">
+          <input type="radio" name="scope" id="scope-epa" value="epa">
+          <label for="scope-epa">EPA Region 5 (2,490)</label>
+        </span>
+      </fieldset>
+
+      <div class="suggestions-wrap">
+        <span class="suggestions-label">Try:</span>
         <div class="suggestions">
-          <button type="button" data-q="local engagement">local engagement</button>
-          <button type="button" data-q="state of emergency">state of emergency</button>
-          <button type="button" data-q="water contamination">water contamination</button>
-          <button type="button" data-q="schools">schools</button>
-          <button type="button" data-q="lead pipes">lead pipes</button>
-          <button type="button" data-q="uncertainty">uncertainty</button>
+          <button type="button" data-q="corrosion control treatment not being used">corrosion control treatment not being used</button>
+          <button type="button" data-q="residents complaining about discolored water and rashes">discolored water and rashes</button>
+          <button type="button" data-q="Miguel Del Toral concerns about Flint water sampling">Miguel Del Toral water sampling</button>
+          <button type="button" data-q="state of emergency declaration">state of emergency declaration</button>
+          <button type="button" data-q="Flint schools water testing">Flint schools water testing</button>
+          <button type="button" data-q="lead pipes replacement">lead pipes replacement</button>
         </div>
-      </details>
-
-      <label for="num-results">Maximum number of documents to see</label>
-      <input type="number" id="num-results" value="10" min="1" max="100" step="1">
+      </div>
     </form>
 
-    <p id="status" role="status" aria-live="polite" data-level="info">Preparing search…</p>
+    <progress id="download-progress" class="download-progress" max="100" value="0" hidden aria-label="Search index download progress"></progress>
 
-    <section id="results"></section>
+    <div class="status-bar">
+      <p id="status" role="status" aria-live="polite" data-level="info">Preparing search…</p>
+      <div id="status-actions" class="status-actions" hidden></div>
+    </div>
+
+    <section id="results" aria-label="Search results"></section>
+
+    <div id="show-more-wrap" class="show-more-wrap" hidden>
+      <button type="button" id="show-more-btn" class="btn-secondary">Show 10 more</button>
+    </div>
   </main>
 
-  <script type="module" src="app.js"></script>
+  <dialog id="scan-lightbox" class="scan-lightbox" aria-label="Scanned page image viewer">
+    <div class="lightbox-toolbar">
+      <p id="lightbox-caption" class="lightbox-caption"></p>
+      <div class="lightbox-controls">
+        <button type="button" id="lightbox-prev" class="btn-secondary" aria-label="Previous scan page">‹ Prev</button>
+        <button type="button" id="lightbox-next" class="btn-secondary" aria-label="Next scan page">Next ›</button>
+        <button type="button" id="lightbox-zoom" class="btn-secondary">Zoom 2×</button>
+        <button type="button" id="lightbox-rotate" class="btn-secondary">Rotate 90°</button>
+        <a id="lightbox-open-raw" class="btn-secondary" href="#" target="_blank" rel="noopener">Open PNG</a>
+        <button type="button" id="lightbox-close" class="btn-secondary" aria-label="Close scan viewer">Close</button>
+      </div>
+    </div>
+    <div id="lightbox-stage" class="lightbox-stage">
+      <img id="lightbox-img" alt="">
+    </div>
+  </dialog>
+
+  <footer class="site-footer">
+    <p>Built at Tufts University as part of the <a href="https://networklanguagetoolkit.com/">Network Language Toolkit</a>.</p>
+    <ul class="footer-links">
+      <li><a href="how-it-works.html">How this search works</a></li>
+      <li><a href="https://archive.org/details/snyder_flint_emails" target="_blank" rel="noopener">State of Michigan archive (Archive.org)</a></li>
+      <li><a href="https://archive.org/details/epa-flint-documents" target="_blank" rel="noopener">EPA Region 5 archive (Archive.org)</a></li>
+    </ul>
+    <p>Index build: <code id="build-id">v3.5-120615</code> (120,615 parsed emails)</p>
+  </footer>
+
+  <script type="module" src="app.js?v=3.5"></script>
   <script>
     (function () {
       var btn = document.querySelector('.theme-toggle');
@@ -122,7 +192,7 @@
     })();
   </script>
   <!-- Cloudflare Web Analytics -->
-  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"80c8447c8fa8464d882cdbfe829ad835"}'></script>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"80c8447c8fa8464d882cdbfe829ad835","spa":false}'></script>
   <!-- End Cloudflare Web Analytics -->
 </body>
 </html>
